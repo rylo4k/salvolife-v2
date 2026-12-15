@@ -19,6 +19,7 @@ local CONFIG = {
     AimFOV = 120,
     AimSmoothness = 0.16, -- lower = smoother/slower; higher = snappier
     FlySpeed = 65,
+    VehicleFlySpeed = 90,
     TeamCheck = true,
     VisibleCheck = true,
 }
@@ -51,7 +52,7 @@ end
 
 local panel = make("Frame", {
     Name = "Main",
-    Size = UDim2.fromOffset(270, 360),
+    Size = UDim2.fromOffset(290, 470),
     Position = UDim2.new(0, 30, 0.5, -150),
     BackgroundColor3 = Color3.fromRGB(16, 17, 22),
     BorderSizePixel = 0,
@@ -134,14 +135,17 @@ local controls = {}
 local unlocked = false
 local aimEnabled = false
 local flyEnabled = false
+local vehicleFlyEnabled = false
 local lowGfxEnabled = false
+local savedPosition = nil
+local previousPosition = nil
 local teamCheckEnabled = CONFIG.TeamCheck
 local fovCircle
 local graphicsSnapshot = nil
 
 -- Forward declarations: callbacks below must close over these locals.
-local aimButton, flyButton, gfxButton, teamButton
-local startFly, stopFly
+local aimButton, flyButton, vehicleFlyButton, savePositionButton, returnPositionButton, gfxButton, teamButton
+local startFly, stopFly, startVehicleFly, stopVehicleFly
 
 local function setStatus(text, color)
     status.Text = text
@@ -183,6 +187,39 @@ flyButton = addButton("Super Fly  (F)", 4, function()
         stopFly()
     end
     updateButton(flyButton, "Super Fly  (F)", flyEnabled)
+end)
+
+vehicleFlyButton = addButton("Vehicle Fly", 5, function()
+    vehicleFlyEnabled = not vehicleFlyEnabled
+    if vehicleFlyEnabled then
+        startVehicleFly()
+    else
+        stopVehicleFly()
+    end
+    updateButton(vehicleFlyButton, "Vehicle Fly", vehicleFlyEnabled)
+end)
+
+savePositionButton = addButton("Save Position", 6, function()
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if root then
+        savedPosition = root.CFrame
+        setStatus("Position saved", Color3.fromRGB(115, 210, 155))
+    else
+        setStatus("Character not ready", Color3.fromRGB(230, 175, 105))
+    end
+end)
+
+returnPositionButton = addButton("Return to Saved Position", 7, function()
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if root and savedPosition then
+        previousPosition = root.CFrame
+        root.CFrame = savedPosition
+        setStatus("Returned to saved position", Color3.fromRGB(115, 210, 155))
+    elseif not savedPosition then
+        setStatus("No saved position", Color3.fromRGB(230, 175, 105))
+    end
 end)
 local function applyLowGraphics()
     if not graphicsSnapshot then
@@ -237,7 +274,7 @@ local function restoreGraphics()
     graphicsSnapshot = nil
 end
 
-gfxButton = addButton("Low Graphics", 5, function()
+gfxButton = addButton("Low Graphics", 8, function()
     lowGfxEnabled = not lowGfxEnabled
     if lowGfxEnabled then
         applyLowGraphics()
@@ -246,7 +283,7 @@ gfxButton = addButton("Low Graphics", 5, function()
     end
     updateButton(gfxButton, "Low Graphics", lowGfxEnabled)
 end)
-teamButton = addButton("Team Check", 6, function()
+teamButton = addButton("Team Check", 9, function()
     teamCheckEnabled = not teamCheckEnabled
     updateButton(teamButton, "Team Check", teamCheckEnabled)
 end)
@@ -259,10 +296,11 @@ unlock.MouseButton1Click:Connect(function()
     unlocked = true
     keyBox.Visible = false
     unlock.Visible = false
-    setStatus("Loaded  |  Q: Soft Aim  /  F: Fly", Color3.fromRGB(115, 210, 155))
+    setStatus("Loaded  |  RightShift: Toggle GUI", Color3.fromRGB(115, 210, 155))
     for _, button in ipairs(controls) do button.Visible = true end
     updateButton(aimButton, "Soft Aim", aimEnabled)
     updateButton(flyButton, "Super Fly  (F)", flyEnabled)
+    updateButton(vehicleFlyButton, "Vehicle Fly", vehicleFlyEnabled)
     updateButton(gfxButton, "Low Graphics", lowGfxEnabled)
     updateButton(teamButton, "Team Check", teamCheckEnabled)
 end)
@@ -349,6 +387,45 @@ startFly = function()
     bodyGyro.Parent = root
 end
 
+-- Vehicle flight applies movement to the assembly of the vehicle currently occupied.
+local vehicleVelocity, vehicleGyro
+local function getCurrentVehicleRoot()
+    local character = LocalPlayer.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local seat = humanoid and humanoid.SeatPart
+    if not seat or not seat:IsA("BasePart") then return nil end
+    local model = seat:FindFirstAncestorOfClass("Model")
+    if model then
+        return model.PrimaryPart or seat.AssemblyRootPart or seat
+    end
+    return seat.AssemblyRootPart or seat
+end
+
+stopVehicleFly = function()
+    if vehicleVelocity then vehicleVelocity:Destroy(); vehicleVelocity = nil end
+    if vehicleGyro then vehicleGyro:Destroy(); vehicleGyro = nil end
+end
+
+startVehicleFly = function()
+    local root = getCurrentVehicleRoot()
+    if not root then
+        vehicleFlyEnabled = false
+        setStatus("Sit in a vehicle first", Color3.fromRGB(230, 175, 105))
+        return
+    end
+    stopVehicleFly()
+    vehicleVelocity = Instance.new("BodyVelocity")
+    vehicleVelocity.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+    vehicleVelocity.Velocity = Vector3.zero
+    vehicleVelocity.Parent = root
+
+    vehicleGyro = Instance.new("BodyGyro")
+    vehicleGyro.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+    vehicleGyro.P = 90000
+    vehicleGyro.CFrame = Camera.CFrame
+    vehicleGyro.Parent = root
+end
+
 local function setFly(enabled)
     flyEnabled = enabled
     if flyEnabled then startFly() else stopFly() end
@@ -356,6 +433,10 @@ local function setFly(enabled)
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        if unlocked then gui.Enabled = not gui.Enabled end
+        return
+    end
     if processed or not unlocked then return end
     if input.KeyCode == CONFIG.AimKey then
         aimEnabled = not aimEnabled
@@ -366,6 +447,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 LocalPlayer.CharacterAdded:Connect(function()
+    stopVehicleFly()
     task.wait(0.5)
     if flyEnabled then startFly() end
 end)
@@ -397,10 +479,37 @@ RunService.RenderStepped:Connect(function()
         bodyVelocity.Velocity = direction.Magnitude > 0 and direction.Unit * CONFIG.FlySpeed or Vector3.zero
         bodyGyro.CFrame = Camera.CFrame
     end
+
+    if vehicleFlyEnabled then
+        local currentRoot = getCurrentVehicleRoot()
+        if not currentRoot then
+            stopVehicleFly()
+            vehicleFlyEnabled = false
+            if unlocked and vehicleFlyButton then
+                updateButton(vehicleFlyButton, "Vehicle Fly", false)
+            end
+        else
+            if not vehicleVelocity or vehicleVelocity.Parent ~= currentRoot then
+                startVehicleFly()
+            end
+            if vehicleVelocity and vehicleGyro then
+                local direction = Vector3.zero
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then direction += Camera.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then direction -= Camera.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then direction += Camera.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then direction -= Camera.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then direction += Vector3.yAxis end
+                if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then direction -= Vector3.yAxis end
+                vehicleVelocity.Velocity = direction.Magnitude > 0 and direction.Unit * CONFIG.VehicleFlySpeed or Vector3.zero
+                vehicleGyro.CFrame = Camera.CFrame
+            end
+        end
+    end
 end)
 
 gui.Destroying:Connect(function()
     stopFly()
+    stopVehicleFly()
     if lowGfxEnabled then
         restoreGraphics()
         lowGfxEnabled = false
