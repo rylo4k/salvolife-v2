@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
@@ -14,6 +15,9 @@ local Camera = Workspace.CurrentCamera
 
 local CONFIG = {
     Key = "rylo4k",
+    -- Place salvolife_bg.png in the executor's asset/workspace folder,
+    -- or replace this with an uploaded Roblox image asset ID.
+    BackgroundAssetId = "rbxassetid://0",
     AimKey = Enum.KeyCode.Q,
     FlyKey = Enum.KeyCode.F,
     AimFOV = 120,
@@ -54,57 +58,206 @@ end
 
 local panel = make("Frame", {
     Name = "Main",
-    Size = UDim2.fromOffset(290, 470),
-    Position = UDim2.new(0, 30, 0.5, -150),
-    BackgroundColor3 = Color3.fromRGB(16, 17, 22),
+    Size = UDim2.fromOffset(340, 540),
+    Position = UDim2.new(0, 30, 0.5, -270),
+    BackgroundColor3 = Color3.fromRGB(12, 13, 18),
     BorderSizePixel = 0,
     Active = true,
     Draggable = true,
+    ClipsDescendants = true,
 }, gui)
-make("UICorner", {CornerRadius = UDim.new(0, 9)}, panel)
-make("UIStroke", {Color = Color3.fromRGB(75, 78, 95), Thickness = 1}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 13)}, panel)
+make("UIStroke", {Color = Color3.fromRGB(91, 94, 132), Thickness = 1.2, Transparency = 0.12}, panel)
+
+-- Smooth panel open/close motion. The ScreenGui stays enabled so RightShift
+-- can reopen the panel after it has been hidden.
+local panelScale = make("UIScale", {Scale = 0.94}, panel)
+local panelOpen = true
+local panelAnimationId = 0
+local panelHomePosition = panel.Position
+panel.Position = panelHomePosition + UDim2.fromOffset(0, 14)
+
+local function setPanelOpen(shouldOpen)
+    panelOpen = shouldOpen
+    panelAnimationId += 1
+    local thisAnimation = panelAnimationId
+    local duration = shouldOpen and 0.22 or 0.16
+    local easing = shouldOpen and Enum.EasingStyle.Quint or Enum.EasingStyle.Quad
+    local direction = shouldOpen and Enum.EasingDirection.Out or Enum.EasingDirection.In
+
+    if shouldOpen then
+        panel.Visible = true
+        panelScale.Scale = 0.94
+        panel.Position = panelHomePosition + UDim2.fromOffset(0, 14)
+    end
+
+    local tweenInfo = TweenInfo.new(duration, easing, direction)
+    local scaleTween = TweenService:Create(panelScale, tweenInfo, {
+        Scale = shouldOpen and 1 or 0.94,
+    })
+    local positionTween = TweenService:Create(panel, tweenInfo, {
+        Position = shouldOpen and panelHomePosition or (panelHomePosition + UDim2.fromOffset(0, 14)),
+    })
+    scaleTween:Play()
+    positionTween:Play()
+
+    if not shouldOpen then
+        scaleTween.Completed:Connect(function()
+            if panelAnimationId == thisAnimation and not panelOpen then
+                panel.Visible = false
+            end
+        end)
+    end
+end
+
+task.defer(function()
+    setPanelOpen(true)
+end)
+
+local backgroundImage = ""
+if typeof(getcustomasset) == "function" then
+    local ok, result = pcall(getcustomasset, "salvolife_bg.png")
+    if ok and type(result) == "string" then backgroundImage = result end
+end
+if backgroundImage == "" then backgroundImage = CONFIG.BackgroundAssetId end
+
+local backdrop = make("ImageLabel", {
+    Name = "Backdrop",
+    Size = UDim2.fromScale(1, 1),
+    Position = UDim2.fromScale(0, 0),
+    BackgroundTransparency = 1,
+    Image = backgroundImage,
+    ImageColor3 = Color3.fromRGB(205, 205, 220),
+    ImageTransparency = 0.34,
+    ScaleType = Enum.ScaleType.Crop,
+    ZIndex = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 13)}, backdrop)
+
+local backdropShade = make("Frame", {
+    Name = "BackdropShade",
+    Size = UDim2.fromScale(1, 1),
+    BackgroundColor3 = Color3.fromRGB(8, 9, 14),
+    BackgroundTransparency = 0.20,
+    BorderSizePixel = 0,
+    ZIndex = 1,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 13)}, backdropShade)
+make("UIGradient", {
+    Rotation = 90,
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(25, 25, 38)),
+        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(10, 11, 17)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(5, 6, 10)),
+    }),
+    Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.12),
+        NumberSequenceKeypoint.new(1, 0.02),
+    }),
+}, backdropShade)
+
+local accent = make("Frame", {
+    Name = "AccentLine",
+    Size = UDim2.new(1, -28, 0, 2),
+    Position = UDim2.fromOffset(14, 88),
+    BackgroundColor3 = Color3.fromRGB(132, 137, 218),
+    BorderSizePixel = 0,
+    ZIndex = 3,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, accent)
 
 local title = make("TextLabel", {
-    Size = UDim2.new(1, -20, 0, 38),
-    Position = UDim2.fromOffset(10, 4),
+    Size = UDim2.new(1, -28, 0, 34),
+    Position = UDim2.fromOffset(14, 10),
     BackgroundTransparency = 1,
-    Text = "salvolife",
-    TextColor3 = Color3.fromRGB(235, 235, 245),
-    Font = Enum.Font.GothamBold,
-    TextSize = 19,
+    Text = "SALVO  /  LIFE",
+    TextColor3 = Color3.fromRGB(247, 247, 255),
+    Font = Enum.Font.GothamBlack,
+    TextSize = 21,
     TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 3,
 }, panel)
 
 local subtitle = make("TextLabel", {
-    Size = UDim2.new(1, -20, 0, 20),
-    Position = UDim2.fromOffset(10, 35),
+    Size = UDim2.new(1, -28, 0, 18),
+    Position = UDim2.fromOffset(15, 43),
     BackgroundTransparency = 1,
-    Text = "PRISON LIFE  /  CLIENT",
-    TextColor3 = Color3.fromRGB(130, 135, 155),
-    Font = Enum.Font.Gotham,
+    Text = "PRISON LIFE  /  CLIENT HUB",
+    TextColor3 = Color3.fromRGB(166, 169, 195),
+    Font = Enum.Font.GothamMedium,
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 3,
 }, panel)
 
-local content = make("ScrollingFrame", {
-    Size = UDim2.new(1, -20, 1, -68),
-    Position = UDim2.fromOffset(10, 60),
+local profileLine = make("TextLabel", {
+    Size = UDim2.new(1, -28, 0, 17),
+    Position = UDim2.fromOffset(15, 64),
     BackgroundTransparency = 1,
+    Text = "SESSION  /  " .. string.upper(LocalPlayer.DisplayName),
+    TextColor3 = Color3.fromRGB(133, 139, 165),
+    Font = Enum.Font.Gotham,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 3,
+}, panel)
+
+local livePill = make("TextLabel", {
+    Size = UDim2.fromOffset(54, 20),
+    Position = UDim2.new(1, -68, 0, 15),
+    BackgroundColor3 = Color3.fromRGB(37, 65, 58),
+    BackgroundTransparency = 0.08,
+    BorderSizePixel = 0,
+    Text = "READY",
+    TextColor3 = Color3.fromRGB(160, 235, 197),
+    Font = Enum.Font.GothamBold,
+    TextSize = 9,
+    ZIndex = 3,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, livePill)
+
+local content = make("ScrollingFrame", {
+    Size = UDim2.new(1, -24, 1, -130),
+    Position = UDim2.fromOffset(12, 102),
+    BackgroundColor3 = Color3.fromRGB(12, 13, 20),
+    BackgroundTransparency = 0.20,
     BorderSizePixel = 0,
     ScrollBarThickness = 3,
+    ZIndex = 2,
     CanvasSize = UDim2.new(0, 0, 0, 0),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
     ScrollingDirection = Enum.ScrollingDirection.Y,
 }, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 9)}, content)
+make("UIStroke", {Color = Color3.fromRGB(82, 86, 117), Transparency = 0.72, Thickness = 1}, content)
+make("UIPadding", {
+    PaddingTop = UDim.new(0, 10),
+    PaddingBottom = UDim.new(0, 10),
+    PaddingLeft = UDim.new(0, 9),
+    PaddingRight = UDim.new(0, 9),
+}, content)
 make("UIListLayout", {
     Padding = UDim.new(0, 8),
     SortOrder = Enum.SortOrder.LayoutOrder,
 }, content)
 
+local footer = make("TextLabel", {
+    Name = "Footer",
+    Size = UDim2.new(1, -28, 0, 18),
+    Position = UDim2.new(0, 14, 1, -23),
+    BackgroundTransparency = 1,
+    Text = "Q  AIM     F  FLY     RIGHTSHIFT  HIDE",
+    TextColor3 = Color3.fromRGB(137, 141, 166),
+    Font = Enum.Font.GothamMedium,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Center,
+    ZIndex = 3,
+}, panel)
+
 local status = make("TextLabel", {
     Size = UDim2.new(1, 0, 0, 22),
     BackgroundTransparency = 1,
-    Text = "Enter key to unlock",
+    Text = "ACCESS KEY REQUIRED",
     TextColor3 = Color3.fromRGB(170, 175, 190),
     Font = Enum.Font.Gotham,
     TextSize = 11,
@@ -139,6 +292,7 @@ local unlock = make("TextButton", {
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, unlock)
 
 local controls = {}
+local controlsByTab = {Aim = {}, Player = {}, Movement = {}, Visuals = {}, Misc = {}}
 local unlocked = false
 local aimEnabled = false
 local flyEnabled = false
@@ -156,24 +310,41 @@ local noclipEnabled = false
 local infiniteJumpEnabled = false
 local playerEspEnabled = false
 local savedWalkSpeed = nil
+local savedWalkHumanoid = nil
 local savedJumpPower = nil
+local savedJumpHeight = nil
+local savedUseJumpPower = nil
+local savedJumpHumanoid = nil
 local collisionSnapshot = {}
 local espObjects = {}
 
 -- Forward declarations: callbacks below must close over these locals.
 local aimButton, flyButton, vehicleFlyButton, savePositionButton, returnPositionButton, gfxButton, teamButton
 local speedButton, jumpButton, noclipButton, infiniteJumpButton, espButton, teleportButton
-local startFly, stopFly, startVehicleFly, stopVehicleFly
+local startFly, stopFly, startVehicleFly, stopVehicleFly, setFly
 
 local function setStatus(text, color)
     status.Text = text
     status.TextColor3 = color or Color3.fromRGB(170, 175, 190)
 end
 
+local function getTabForControl(label)
+    if label == "Soft Aim" or label == "Team Check" then return "Aim" end
+    if label == "Player ESP" or label == "Teleport to Nearest Player" then return "Player" end
+    if label == "Low Graphics" then return "Visuals" end
+    if label == "Super Fly  (F)" or label == "Vehicle Fly" or label == "Speed Boost"
+        or label == "Jump Boost" or label == "Noclip" or label == "Infinite Jump"
+        or label == "Save Position" or label == "Return to Saved Position" then
+        return "Movement"
+    end
+    return "Misc"
+end
+
 local function addButton(label, order, callback)
     local button = make("TextButton", {
         Size = UDim2.new(1, 0, 0, 34),
-        BackgroundColor3 = Color3.fromRGB(34, 36, 47),
+        BackgroundColor3 = Color3.fromRGB(31, 33, 47),
+        BackgroundTransparency = 0.06,
         BorderSizePixel = 0,
         Text = label,
         TextColor3 = Color3.fromRGB(220, 222, 235),
@@ -182,33 +353,187 @@ local function addButton(label, order, callback)
         LayoutOrder = order,
         Visible = false,
     }, content)
-    make("UICorner", {CornerRadius = UDim.new(0, 6)}, button)
+    make("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
+    make("UIStroke", {Color = Color3.fromRGB(92, 96, 132), Transparency = 0.76, Thickness = 1}, button)
     button.MouseButton1Click:Connect(callback)
     table.insert(controls, button)
+    table.insert(controlsByTab[getTabForControl(label)], button)
     return button
 end
 
 local function updateButton(button, label, enabled)
     button.Text = label .. (enabled and "  [ON]" or "  [OFF]")
-    button.BackgroundColor3 = enabled and Color3.fromRGB(54, 91, 77) or Color3.fromRGB(34, 36, 47)
+    button.BackgroundColor3 = enabled and Color3.fromRGB(47, 82, 73) or Color3.fromRGB(31, 33, 47)
 end
 
-aimButton = addButton("Soft Aim", 3, function()
+-- Adjustable aim FOV control (mouse and touch).
+local FOV_MIN, FOV_MAX = 40, 400
+local fovDragging = false
+local fovLabel = make("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 20),
+    BackgroundTransparency = 1,
+    Text = "Aim FOV: " .. tostring(CONFIG.AimFOV),
+    TextColor3 = Color3.fromRGB(190, 193, 210),
+    Font = Enum.Font.GothamMedium,
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    LayoutOrder = 4,
+    Visible = false,
+}, content)
+local fovBar = make("TextButton", {
+    Size = UDim2.new(1, 0, 0, 18),
+    BackgroundColor3 = Color3.fromRGB(38, 40, 52),
+    BorderSizePixel = 0,
+    Text = "",
+    AutoButtonColor = false,
+    LayoutOrder = 5,
+    Visible = false,
+}, content)
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, fovBar)
+local fovFill = make("Frame", {
+    Size = UDim2.new((CONFIG.AimFOV - FOV_MIN) / (FOV_MAX - FOV_MIN), 0, 1, 0),
+    BackgroundColor3 = Color3.fromRGB(111, 117, 185),
+    BorderSizePixel = 0,
+}, fovBar)
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, fovFill)
+local fovKnob = make("Frame", {
+    Size = UDim2.fromOffset(12, 12),
+    Position = UDim2.new((CONFIG.AimFOV - FOV_MIN) / (FOV_MAX - FOV_MIN), -6, 0.5, -6),
+    BackgroundColor3 = Color3.fromRGB(238, 239, 248),
+    BorderSizePixel = 0,
+    ZIndex = 2,
+}, fovBar)
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, fovKnob)
+
+local function setAimFOV(value)
+    CONFIG.AimFOV = math.clamp(math.floor(value + 0.5), FOV_MIN, FOV_MAX)
+    local scale = (CONFIG.AimFOV - FOV_MIN) / (FOV_MAX - FOV_MIN)
+    fovLabel.Text = "Aim FOV: " .. tostring(CONFIG.AimFOV)
+    fovFill.Size = UDim2.new(scale, 0, 1, 0)
+    fovKnob.Position = UDim2.new(scale, -6, 0.5, -6)
+    if fovCircle then fovCircle.Radius = CONFIG.AimFOV end
+end
+
+local function setAimFOVFromInput(input)
+    local width = math.max(fovBar.AbsoluteSize.X, 1)
+    local scale = math.clamp((input.Position.X - fovBar.AbsolutePosition.X) / width, 0, 1)
+    setAimFOV(FOV_MIN + scale * (FOV_MAX - FOV_MIN))
+end
+
+fovBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        fovDragging = true
+        setAimFOVFromInput(input)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if fovDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        setAimFOVFromInput(input)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        fovDragging = false
+    end
+end)
+
+-- Category tabs: controls remain alive while their page is hidden.
+local tabBar = make("Frame", {
+    Name = "TabBar",
+    Size = UDim2.new(1, 0, 0, 30),
+    BackgroundTransparency = 1,
+    LayoutOrder = 3,
+    Visible = false,
+}, content)
+local tabLayout = make("UIListLayout", {
+    FillDirection = Enum.FillDirection.Horizontal,
+    HorizontalAlignment = Enum.HorizontalAlignment.Left,
+    VerticalAlignment = Enum.VerticalAlignment.Center,
+    Padding = UDim.new(0, 3),
+    SortOrder = Enum.SortOrder.LayoutOrder,
+}, tabBar)
+local tabButtons = {}
+local activeTab = nil
+local tabNames = {"Aim", "Player", "Movement", "Visuals"}
+
+local function tweenTabItem(item)
+    if not item then return end
+    local goals = {}
+    if item:IsA("TextButton") or item:IsA("TextLabel") or item:IsA("TextBox") then
+        local targetTextTransparency = item.TextTransparency
+        item.TextTransparency = 1
+        goals.TextTransparency = targetTextTransparency
+    end
+    if item:IsA("GuiObject") then
+        local targetBackgroundTransparency = item.BackgroundTransparency
+        item.BackgroundTransparency = 1
+        goals.BackgroundTransparency = targetBackgroundTransparency
+    end
+    if next(goals) then
+        TweenService:Create(item, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goals):Play()
+    end
+end
+
+local function selectTab(tabName)
+    if activeTab == tabName then return end
+    activeTab = tabName
+    for name, list in pairs(controlsByTab) do
+        for _, control in ipairs(list) do
+            local show = name == tabName
+            control.Visible = show
+            if show then tweenTabItem(control) end
+        end
+    end
+
+    local showAimControls = tabName == "Aim"
+    fovLabel.Visible = showAimControls
+    fovBar.Visible = showAimControls
+    if showAimControls then
+        tweenTabItem(fovLabel)
+        tweenTabItem(fovBar)
+        fovFill.BackgroundTransparency = 1
+        fovKnob.BackgroundTransparency = 1
+        TweenService:Create(fovFill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0}):Play()
+        TweenService:Create(fovKnob, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0}):Play()
+    end
+
+    for name, button in pairs(tabButtons) do
+        local selected = name == tabName
+        TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            BackgroundColor3 = selected and Color3.fromRGB(83, 87, 135) or Color3.fromRGB(34, 36, 47),
+            TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(190, 193, 210),
+        }):Play()
+    end
+end
+
+for index, tabName in ipairs(tabNames) do
+    local tabButton = make("TextButton", {
+        Name = tabName .. "Tab",
+        Size = UDim2.new(0, 70, 1, 0),
+        BackgroundColor3 = Color3.fromRGB(34, 36, 47),
+        BorderSizePixel = 0,
+        Text = tabName,
+        TextColor3 = Color3.fromRGB(190, 193, 210),
+        Font = Enum.Font.GothamMedium,
+        TextSize = 9,
+        LayoutOrder = index,
+        AutoButtonColor = true,
+    }, tabBar)
+    make("UICorner", {CornerRadius = UDim.new(0, 5)}, tabButton)
+    tabButton.MouseButton1Click:Connect(function() selectTab(tabName) end)
+    tabButtons[tabName] = tabButton
+end
+
+aimButton = addButton("Soft Aim", 5, function()
     aimEnabled = not aimEnabled
     lockedAimTarget = nil
     updateButton(aimButton, "Soft Aim", aimEnabled)
 end)
-flyButton = addButton("Super Fly  (F)", 4, function()
-    flyEnabled = not flyEnabled
-    if flyEnabled then
-        startFly()
-    else
-        stopFly()
-    end
-    updateButton(flyButton, "Super Fly  (F)", flyEnabled)
+flyButton = addButton("Super Fly  (F)", 6, function()
+    setFly(not flyEnabled)
 end)
 
-vehicleFlyButton = addButton("Vehicle Fly", 5, function()
+vehicleFlyButton = addButton("Vehicle Fly", 7, function()
     vehicleFlyEnabled = not vehicleFlyEnabled
     if vehicleFlyEnabled then
         startVehicleFly()
@@ -218,7 +543,7 @@ vehicleFlyButton = addButton("Vehicle Fly", 5, function()
     updateButton(vehicleFlyButton, "Vehicle Fly", vehicleFlyEnabled)
 end)
 
-savePositionButton = addButton("Save Position", 6, function()
+savePositionButton = addButton("Save Position", 8, function()
     local character = LocalPlayer.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
     if root then
@@ -229,7 +554,7 @@ savePositionButton = addButton("Save Position", 6, function()
     end
 end)
 
-returnPositionButton = addButton("Return to Saved Position", 7, function()
+returnPositionButton = addButton("Return to Saved Position", 9, function()
     local character = LocalPlayer.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
     if root and savedPosition then
@@ -293,7 +618,7 @@ local function restoreGraphics()
     graphicsSnapshot = nil
 end
 
-gfxButton = addButton("Low Graphics", 8, function()
+gfxButton = addButton("Low Graphics", 10, function()
     lowGfxEnabled = not lowGfxEnabled
     if lowGfxEnabled then
         applyLowGraphics()
@@ -302,7 +627,7 @@ gfxButton = addButton("Low Graphics", 8, function()
     end
     updateButton(gfxButton, "Low Graphics", lowGfxEnabled)
 end)
-teamButton = addButton("Team Check", 9, function()
+teamButton = addButton("Team Check", 11, function()
     teamCheckEnabled = not teamCheckEnabled
     updateButton(teamButton, "Team Check", teamCheckEnabled)
 end)
@@ -317,11 +642,17 @@ local function setSpeed(enabled)
     local humanoid = getLocalHumanoid()
     if humanoid then
         if enabled then
-            savedWalkSpeed = savedWalkSpeed or humanoid.WalkSpeed
+            if savedWalkHumanoid ~= humanoid then
+                savedWalkHumanoid = humanoid
+                savedWalkSpeed = humanoid.WalkSpeed
+            end
             humanoid.WalkSpeed = 32
         else
-            humanoid.WalkSpeed = savedWalkSpeed or 16
+            if savedWalkHumanoid and savedWalkHumanoid.Parent then
+                savedWalkHumanoid.WalkSpeed = savedWalkSpeed or 16
+            end
             savedWalkSpeed = nil
+            savedWalkHumanoid = nil
         end
     end
     if speedButton then updateButton(speedButton, "Speed Boost", speedEnabled) end
@@ -332,12 +663,24 @@ local function setJump(enabled)
     local humanoid = getLocalHumanoid()
     if humanoid then
         if enabled then
-            savedJumpPower = savedJumpPower or humanoid.JumpPower
+            if savedJumpHumanoid ~= humanoid then
+                savedJumpHumanoid = humanoid
+                savedUseJumpPower = humanoid.UseJumpPower
+                savedJumpPower = humanoid.JumpPower
+                savedJumpHeight = humanoid.JumpHeight
+            end
             humanoid.UseJumpPower = true
             humanoid.JumpPower = 85
         else
-            humanoid.JumpPower = savedJumpPower or 50
+            if savedJumpHumanoid and savedJumpHumanoid.Parent then
+                savedJumpHumanoid.UseJumpPower = savedUseJumpPower
+                savedJumpHumanoid.JumpPower = savedJumpPower or 50
+                savedJumpHumanoid.JumpHeight = savedJumpHeight or 7.2
+            end
             savedJumpPower = nil
+            savedJumpHeight = nil
+            savedUseJumpPower = nil
+            savedJumpHumanoid = nil
         end
     end
     if jumpButton then updateButton(jumpButton, "Jump Boost", jumpEnabled) end
@@ -384,9 +727,9 @@ local function setEsp(enabled)
     if espButton then updateButton(espButton, "Player ESP", playerEspEnabled) end
 end
 
-speedButton = addButton("Speed Boost", 10, function() setSpeed(not speedEnabled) end)
-jumpButton = addButton("Jump Boost", 11, function() setJump(not jumpEnabled) end)
-noclipButton = addButton("Noclip", 12, function()
+speedButton = addButton("Speed Boost", 12, function() setSpeed(not speedEnabled) end)
+jumpButton = addButton("Jump Boost", 13, function() setJump(not jumpEnabled) end)
+noclipButton = addButton("Noclip", 14, function()
     noclipEnabled = not noclipEnabled
     if not noclipEnabled then
         for part, oldValue in pairs(collisionSnapshot) do
@@ -396,12 +739,12 @@ noclipButton = addButton("Noclip", 12, function()
     end
     updateButton(noclipButton, "Noclip", noclipEnabled)
 end)
-infiniteJumpButton = addButton("Infinite Jump", 13, function()
+infiniteJumpButton = addButton("Infinite Jump", 15, function()
     infiniteJumpEnabled = not infiniteJumpEnabled
     updateButton(infiniteJumpButton, "Infinite Jump", infiniteJumpEnabled)
 end)
-espButton = addButton("Player ESP", 14, function() setEsp(not playerEspEnabled) end)
-teleportButton = addButton("Teleport to Nearest Player", 15, function()
+espButton = addButton("Player ESP", 16, function() setEsp(not playerEspEnabled) end)
+teleportButton = addButton("Teleport to Nearest Player", 17, function()
     local character = LocalPlayer.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
     if not root then setStatus("Character not ready", Color3.fromRGB(230, 175, 105)); return end
@@ -433,10 +776,13 @@ unlock.MouseButton1Click:Connect(function()
         return
     end
     unlocked = true
+    livePill.Text = "ONLINE"
+    livePill.BackgroundColor3 = Color3.fromRGB(37, 65, 58)
     keyBox.Visible = false
     unlock.Visible = false
     setStatus("Loaded  |  RightShift: Toggle GUI", Color3.fromRGB(115, 210, 155))
-    for _, button in ipairs(controls) do button.Visible = true end
+    tabBar.Visible = true
+    selectTab("Aim")
     updateButton(aimButton, "Soft Aim", aimEnabled)
     updateButton(flyButton, "Super Fly  (F)", flyEnabled)
     updateButton(vehicleFlyButton, "Vehicle Fly", vehicleFlyEnabled)
@@ -498,7 +844,7 @@ local function isEligibleTarget(player, fovMultiplier)
 
     local camera = Workspace.CurrentCamera
     if not camera then return false end
-    local screenPos, onScreen = camera:WorldToViewportPoint(part.Position)
+    local screenPos, onScreen = camera:WorldToScreenPoint(part.Position)
     if not onScreen or screenPos.Z <= 0 then return false end
 
     local mousePos = UserInputService:GetMouseLocation()
@@ -548,7 +894,7 @@ end
 startFly = function()
     local character = LocalPlayer.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
-    if not root then return end
+    if not root then return false end
     stopFly()
     bodyVelocity = Instance.new("BodyVelocity")
     bodyVelocity.MaxForce = Vector3.new(1e9, 1e9, 1e9)
@@ -559,6 +905,7 @@ startFly = function()
     bodyGyro.P = 90000
     bodyGyro.CFrame = Camera.CFrame
     bodyGyro.Parent = root
+    return true
 end
 
 -- Vehicle flight applies movement to the assembly of the vehicle currently occupied.
@@ -600,15 +947,22 @@ startVehicleFly = function()
     vehicleGyro.Parent = root
 end
 
-local function setFly(enabled)
-    flyEnabled = enabled
-    if flyEnabled then startFly() else stopFly() end
+setFly = function(enabled)
+    if enabled then
+        flyEnabled = startFly() == true
+        if not flyEnabled then
+            setStatus("Character not ready", Color3.fromRGB(230, 175, 105))
+        end
+    else
+        flyEnabled = false
+        stopFly()
+    end
     if unlocked then updateButton(flyButton, "Super Fly  (F)", flyEnabled) end
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
     if input.KeyCode == Enum.KeyCode.RightShift then
-        if unlocked then gui.Enabled = not gui.Enabled end
+        if unlocked then setPanelOpen(not panelOpen) end
         return
     end
     if processed or not unlocked then return end
@@ -628,13 +982,24 @@ UserInputService.JumpRequest:Connect(function()
     end
 end)
 
-Players.PlayerAdded:Connect(function(player)
-    player.CharacterAdded:Connect(function()
+local espCharacterConnections = {}
+local function watchPlayerForEsp(player)
+    if player == LocalPlayer or espCharacterConnections[player] then return end
+    espCharacterConnections[player] = player.CharacterAdded:Connect(function()
         if espObjects[player] then espObjects[player]:Destroy(); espObjects[player] = nil end
         if playerEspEnabled then task.wait(0.25); addEsp(player) end
     end)
-end)
+end
+
+for _, player in ipairs(Players:GetPlayers()) do
+    watchPlayerForEsp(player)
+end
+Players.PlayerAdded:Connect(watchPlayerForEsp)
 Players.PlayerRemoving:Connect(function(player)
+    if espCharacterConnections[player] then
+        espCharacterConnections[player]:Disconnect()
+        espCharacterConnections[player] = nil
+    end
     if espObjects[player] then espObjects[player]:Destroy(); espObjects[player] = nil end
 end)
 
@@ -645,7 +1010,10 @@ LocalPlayer.CharacterAdded:Connect(function()
     end
     table.clear(collisionSnapshot)
     task.wait(0.5)
-    if flyEnabled then startFly() end
+    if flyEnabled and not startFly() then
+        flyEnabled = false
+        if unlocked then updateButton(flyButton, "Super Fly  (F)", false) end
+    end
     if speedEnabled then setSpeed(true) end
     if jumpEnabled then setJump(true) end
     if playerEspEnabled then
